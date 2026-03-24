@@ -1,3 +1,6 @@
+# Test artifacts
+test/screenshots/
+
 # Logs
 logs
 *.log

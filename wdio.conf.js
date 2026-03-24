@@ -1,3 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const isCI = process.env.CI === 'true';
+
 export const config = {
     runner: 'local',
     specs: ['./test/specs/**/*.spec.js'],
@@ -9,8 +14,12 @@ export const config = {
         'goog:chromeOptions': {
             args: [
                 '--window-size=1440,900',
-                // '--headless',        // uncomment to run without opening browser
-                // '--disable-gpu',     // needed when headless on Windows
+                ...(isCI ? [
+                    '--headless=new',
+                    '--disable-gpu',
+                    '--no-sandbox',
+                    '--disable-dev-shm-usage',
+                ] : []),
             ]
         }
     }],
@@ -29,13 +38,20 @@ export const config = {
 
     mochaOpts: {
         ui: 'bdd',
-        timeout: 30000
+        timeout: 60000
     },
 
-    // Take screenshot on test failure
-    afterTest: async function (test, context, { error }) {
+    afterTest: async function (test, _context, { error }) {
         if (error) {
-            await browser.takeScreenshot();
+            const screenshotDir = path.join(process.cwd(), 'test', 'screenshots');
+            if (!fs.existsSync(screenshotDir)) {
+                fs.mkdirSync(screenshotDir, { recursive: true });
+            }
+            const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const safeName = test.title.replace(/[^a-z0-9]/gi, '_').substring(0, 80);
+            const filename = path.join(screenshotDir, `${safeName}_${timestamp}.png`);
+            const screenshot = await browser.takeScreenshot();
+            fs.writeFileSync(filename, Buffer.from(screenshot, 'base64'));
         }
     }
 };
